@@ -1,0 +1,1049 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>立体の体積 インタラクティブ学習ラボ</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Three.js -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <!-- Google Fonts: Noto Sans JP & Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', 'Noto Sans JP', sans-serif;
+            background-color: #f8fafc;
+            color: #1e293b;
+            overflow-x: hidden;
+        }
+        /* カスタムスクロールバー */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f5f9;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 3px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+        /* スライダーのカスタマイズ */
+        input[type=range] {
+            -webkit-appearance: none;
+            background: transparent;
+        }
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            height: 18px;
+            width: 18px;
+            border-radius: 50%;
+            background: #3b82f6;
+            cursor: pointer;
+            margin-top: -6px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+            transition: transform 0.1s;
+        }
+        input[type=range]::-webkit-slider-thumb:hover {
+            transform: scale(1.15);
+        }
+        input[type=range]::-webkit-slider-runnable-track {
+            width: 100%;
+            height: 6px;
+            cursor: pointer;
+            background: #e2e8f0;
+            border-radius: 3px;
+        }
+        .canvas-container {
+            touch-action: none;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+    <!-- ヘッダー -->
+    <header class="bg-white border-b border-slate-200 sticky top-0 z-20 shadow-sm">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+            <div class="flex items-center space-x-3">
+                <div class="w-9 h-9 bg-blue-600 rounded-xl flex items-center justify-center text-white font-bold shadow-md shadow-blue-200">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"></path>
+                    </svg>
+                </div>
+                <div>
+                    <h1 class="text-lg sm:text-xl font-bold text-slate-800 tracking-tight">立体の体積 3D学習ラボ</h1>
+                    <p class="text-xs text-slate-500 hidden sm:block">小学校から高校までの体積の求め方を視覚的に理解しよう</p>
+                </div>
+            </div>
+            <button id="toggleGuideBtn" class="text-xs sm:text-sm bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium px-3 py-2 rounded-lg transition flex items-center gap-1.5">
+                <svg class="w-4 h-4 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                <span>学習カリキュラム表</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- カリキュラム表モーダル -->
+    <div id="curriculumModal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-2xl w-full p-6 shadow-2xl transform transition-all">
+            <div class="flex justify-between items-center mb-4">
+                <h2 class="text-lg font-bold text-slate-800 flex items-center gap-2">
+                    <span class="w-2 h-6 bg-blue-600 rounded-full"></span>
+                    学校段階ごとの体積の学習内容
+                </h2>
+                <button id="closeModalBtn" class="text-slate-400 hover:text-slate-600 p-1 rounded-lg">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                </button>
+            </div>
+            <div class="overflow-x-auto rounded-xl border border-slate-200">
+                <table class="w-full text-left border-collapse">
+                    <thead>
+                        <tr class="bg-slate-50 border-b border-slate-200 text-sm font-bold text-slate-700">
+                            <th class="py-3 px-4">学校段階</th>
+                            <th class="py-3 px-4">主な学習内容</th>
+                            <th class="py-3 px-4">体積の求め方</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-200 text-sm">
+                        <tr class="hover:bg-blue-50/50 cursor-pointer transition" onclick="selectStageFromModal('elem5')">
+                            <td class="py-3 px-4 font-bold text-blue-600">小学校5年</td>
+                            <td class="py-3 px-4">直方体・立方体</td>
+                            <td class="py-3 px-4 font-medium">縦 × 横 × 高さ</td>
+                        </tr>
+                        <tr class="hover:bg-emerald-50/50 cursor-pointer transition" onclick="selectStageFromModal('elem6')">
+                            <td class="py-3 px-4 font-bold text-emerald-600">小学校6年</td>
+                            <td class="py-3 px-4">角柱・円柱</td>
+                            <td class="py-3 px-4 font-medium">底面積 × 高さ</td>
+                        </tr>
+                        <tr class="hover:bg-purple-50/50 cursor-pointer transition" onclick="selectStageFromModal('junior1')">
+                            <td class="py-3 px-4 font-bold text-purple-600">中学校1年</td>
+                            <td class="py-3 px-4">角柱・円柱・錐体・球</td>
+                            <td class="py-3 px-4 font-medium">公式による計算</td>
+                        </tr>
+                        <tr class="hover:bg-amber-50/50 cursor-pointer transition" onclick="selectStageFromModal('high')">
+                            <td class="py-3 px-4 font-bold text-amber-600">高校</td>
+                            <td class="py-3 px-4">空間図形・ベクトル・積分</td>
+                            <td class="py-3 px-4 font-medium">ベクトル・積分など</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+            <p class="text-xs text-slate-500 mt-3 text-right">※行をクリックするとその段階の学習画面に移動します</p>
+        </div>
+    </div>
+
+    <!-- メインコンテンツ -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 flex flex-col gap-6">
+        
+        <!-- 学校段階選択タブ -->
+        <nav class="grid grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-3" aria-label="学校段階タブ">
+            <button data-stage="elem5" class="stage-tab active flex flex-col items-start p-3 sm:p-4 rounded-2xl border-2 border-blue-600 bg-blue-50/70 text-left transition-all shadow-sm">
+                <span class="text-xs font-bold px-2 py-0.5 rounded-md bg-blue-600 text-white mb-1">小学校5年</span>
+                <span class="font-bold text-slate-800 text-sm sm:text-base">直方体・立方体</span>
+                <span class="text-xs text-slate-600 mt-0.5">縦 × 横 × 高さ</span>
+            </button>
+            <button data-stage="elem6" class="stage-tab flex flex-col items-start p-3 sm:p-4 rounded-2xl border-2 border-slate-200 bg-white hover:border-emerald-400 text-left transition-all">
+                <span class="text-xs font-bold px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-700 mb-1">小学校6年</span>
+                <span class="font-bold text-slate-800 text-sm sm:text-base">角柱・円柱</span>
+                <span class="text-xs text-slate-600 mt-0.5">底面積 × 高さ</span>
+            </button>
+            <button data-stage="junior1" class="stage-tab flex flex-col items-start p-3 sm:p-4 rounded-2xl border-2 border-slate-200 bg-white hover:border-purple-400 text-left transition-all">
+                <span class="text-xs font-bold px-2 py-0.5 rounded-md bg-purple-100 text-purple-700 mb-1">中学校1年</span>
+                <span class="font-bold text-slate-800 text-sm sm:text-base">錐体・球</span>
+                <span class="text-xs text-slate-600 mt-0.5">なぜ1/3や2/3になる？</span>
+            </button>
+            <button data-stage="high" class="stage-tab flex flex-col items-start p-3 sm:p-4 rounded-2xl border-2 border-slate-200 bg-white hover:border-amber-400 text-left transition-all">
+                <span class="text-xs font-bold px-2 py-0.5 rounded-md bg-amber-100 text-amber-700 mb-1">高校</span>
+                <span class="font-bold text-slate-800 text-sm sm:text-base">空間図形・積分</span>
+                <span class="text-xs text-slate-600 mt-0.5">微小円盤の積み重ね</span>
+            </button>
+        </nav>
+
+        <!-- ワークスペース (3Dビュー + コントロールパネル) -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 flex-1">
+            
+            <!-- 左側：3Dインタラクティブキャンバス -->
+            <div class="lg:col-span-7 flex flex-col bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden relative min-h-[380px] sm:min-h-[480px]">
+                <!-- キャンバス上部オーバーレイ情報 -->
+                <div class="absolute top-4 left-4 right-4 z-10 flex justify-between items-start pointer-events-none">
+                    <div class="bg-white/90 backdrop-blur-md px-3.5 py-2 rounded-xl border border-slate-200/80 shadow-sm">
+                        <span id="shapeBadge" class="text-xs font-bold text-blue-600 block">直方体</span>
+                        <h2 id="shapeTitle" class="text-base sm:text-lg font-bold text-slate-800">1cm³のブロックが何個ある？</h2>
+                    </div>
+                    <button id="resetCameraBtn" class="pointer-events-auto bg-white/90 hover:bg-white backdrop-blur-md p-2.5 rounded-xl border border-slate-200/80 shadow-sm text-slate-600 hover:text-blue-600 transition" title="視点をリセット">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path></svg>
+                    </button>
+                </div>
+
+                <!-- 3D描画エリア -->
+                <div id="canvasContainer" class="canvas-container w-full h-full flex-1 cursor-grab active:cursor-grabbing bg-gradient-to-b from-slate-50 to-slate-100"></div>
+
+                <!-- キャンバス下部操作ヒント -->
+                <div class="absolute bottom-3 left-4 right-4 z-10 flex justify-between items-center pointer-events-none text-xs text-slate-500">
+                    <span class="bg-white/80 backdrop-blur-sm px-2.5 py-1 rounded-lg border border-slate-200/60">🖱️ ドラッグで回転 / スクロールで拡大縮小</span>
+                    <span id="unitNote" class="bg-white/80 backdrop-blur-sm px-2.5 py-1 rounded-lg border border-slate-200/60 font-medium">1目盛り = 1cm</span>
+                </div>
+            </div>
+
+            <!-- 右側：パラメータ操作＆数式解説パネル -->
+            <div class="lg:col-span-5 flex flex-col gap-4">
+                
+                <!-- 1. 立体・モード切り替えサブメニュー -->
+                <div id="subShapeSelector" class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
+                    <label class="text-xs font-bold text-slate-400 uppercase tracking-wider block mb-2">学習する立体・テーマを選択</label>
+                    <div id="subButtonsContainer" class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        <!-- JSで動的にボタン生成 -->
+                    </div>
+                </div>
+
+                <!-- 2. インタラクティブ操作スライダー -->
+                <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex flex-col gap-4">
+                    <div class="flex items-center justify-between">
+                        <h3 class="font-bold text-slate-800 flex items-center gap-2 text-sm sm:text-base">
+                            <svg class="w-5 h-5 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4"></path></svg>
+                            大きさと形を動かしてみよう
+                        </h3>
+                    </div>
+                    
+                    <div id="controlsContainer" class="flex flex-col gap-4">
+                        <!-- JSで動的にスライダーやトグルを生成 -->
+                    </div>
+                </div>
+
+                <!-- 3. リアルタイム計算式・解説カード -->
+                <div class="bg-slate-900 text-white p-5 rounded-2xl shadow-md flex-1 flex flex-col justify-between">
+                    <div>
+                        <div class="flex items-center justify-between mb-2">
+                            <span class="text-xs font-bold uppercase tracking-wider text-blue-400">体積の求め方・公式</span>
+                            <span id="formulaTag" class="text-xs bg-slate-800 text-slate-300 px-2.5 py-0.5 rounded-full border border-slate-700">基本公式</span>
+                        </div>
+                        
+                        <!-- 公式表示 -->
+                        <div id="formulaDisplay" class="text-base sm:text-lg font-bold text-amber-300 bg-slate-800/80 p-3 rounded-xl border border-slate-700/80 mb-3 text-center">
+                            体積 ＝ 縦 × 横 × 高さ
+                        </div>
+
+                        <!-- 具体的な数値代入計算 -->
+                        <div id="calculationDisplay" class="text-sm sm:text-base font-mono bg-slate-800/40 p-3 rounded-xl border border-slate-800 mb-3">
+                            <!-- JSで更新 -->
+                        </div>
+                    </div>
+
+                    <!-- わかりやすいポイント解説 -->
+                    <div class="bg-blue-950/50 border border-blue-800/50 rounded-xl p-3.5">
+                        <div class="flex items-start gap-2.5">
+                            <span class="text-lg">💡</span>
+                            <p id="explanationText" class="text-xs sm:text-sm text-slate-200 leading-relaxed">
+                                <!-- JSで更新 -->
+                            </p>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    </main>
+
+    <script>
+        /**
+         * 立体の体積 インタラクティブ学習アプリ
+         * Three.jsを用いた3Dビジュアライゼーションと教育用UIの制御
+         */
+
+        // ==========================================
+        // 1. アプリケーション状態管理
+        // ==========================================
+        const state = {
+            stage: 'elem5', // 'elem5' | 'elem6' | 'junior1' | 'high'
+            subShape: 'cuboid',
+            params: {
+                // 小5: 直方体・立方体
+                length: 3,
+                width: 4,
+                height: 3,
+                showBlocks: true,
+
+                // 小6: 角柱・円柱
+                baseSide: 4,
+                prismHeight: 4,
+                sliceProgress: 1.0,
+
+                // 中1: 錐体・球
+                coneRadius: 3,
+                coneHeight: 5,
+                compareCylinder: false,
+                prismSplitSpread: 0.4,  // 三角柱の3分割（0:合体 〜 1:分解）
+                sphereRadius: 2.2,
+                cavalieriCutY: 0.5,     // カヴァリエリの原理の水平スライス位置 (-1 〜 1)
+                showHourglassCone: true,// 円柱から円錐2個を引いた立体との比較
+
+                // 高校: 積分
+                integralSlices: 10,
+                integralHeight: 4
+            }
+        };
+
+        // 各学校段階ごとのサブ形状設定
+        const stageConfigs = {
+            elem5: {
+                badge: '小学校5年：直方体・立方体',
+                color: 'blue',
+                subShapes: [
+                    { id: 'cuboid', name: '直方体' },
+                    { id: 'cube', name: '立方体' }
+                ]
+            },
+            elem6: {
+                badge: '小学校6年：角柱・円柱',
+                color: 'emerald',
+                subShapes: [
+                    { id: 'triPrism', name: '三角柱' },
+                    { id: 'cylinder', name: '円柱' }
+                ]
+            },
+            junior1: {
+                badge: '中学校1年：錐体・球（なぜ1/3や2/3になるの？）',
+                color: 'purple',
+                subShapes: [
+                    { id: 'triPrismSplit', name: 'なぜ1/3？（三角柱の3分割）' },
+                    { id: 'cone', name: '円錐の体積' },
+                    { id: 'sphere', name: 'なぜ球は2/3？（断面積の比較）' }
+                ]
+            },
+            high: {
+                badge: '高校数学：積分による体積',
+                color: 'amber',
+                subShapes: [
+                    { id: 'paraboloid', name: '回転体 (y = x²)' },
+                    { id: 'integralCone', name: '円錐の積分証明' }
+                ]
+            }
+        };
+
+        // ==========================================
+        // 2. Three.js 3Dシーンの初期化
+        // ==========================================
+        let scene, camera, renderer, shapeGroup, gridHelper;
+        let isDragging = false;
+        let previousMousePosition = { x: 0, y: 0 };
+        let sphericalCoords = { radius: 13, theta: Math.PI / 4, phi: Math.PI / 3 };
+
+        function initThreeJS() {
+            const container = document.getElementById('canvasContainer');
+            const width = container.clientWidth;
+            const height = container.clientHeight;
+
+            scene = new THREE.Scene();
+
+            camera = new THREE.PerspectiveCamera(45, width / height, 0.1, 1000);
+            updateCameraPosition();
+
+            renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+            renderer.setSize(width, height);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+            container.appendChild(renderer.domElement);
+
+            // ライティング
+            const ambientLight = new THREE.AmbientLight(0xffffff, 0.65);
+            scene.add(ambientLight);
+
+            const dirLight1 = new THREE.DirectionalLight(0xffffff, 0.7);
+            dirLight1.position.set(10, 20, 15);
+            scene.add(dirLight1);
+
+            const dirLight2 = new THREE.DirectionalLight(0xe0e7ff, 0.4);
+            dirLight2.position.set(-10, -5, -10);
+            scene.add(dirLight2);
+
+            // 床面グリッド
+            gridHelper = new THREE.GridHelper(16, 16, 0x94a3b8, 0xe2e8f0);
+            gridHelper.position.y = 0;
+            scene.add(gridHelper);
+
+            // 立体を格納するグループ
+            shapeGroup = new THREE.Group();
+            scene.add(shapeGroup);
+
+            setupCameraControls(container);
+
+            window.addEventListener('resize', () => {
+                if (!container) return;
+                const w = container.clientWidth;
+                const h = container.clientHeight;
+                camera.aspect = w / h;
+                camera.updateProjectionMatrix();
+                renderer.setSize(w, h);
+            });
+        }
+
+        function updateCameraPosition() {
+            const { radius, theta, phi } = sphericalCoords;
+            camera.position.x = radius * Math.sin(phi) * Math.sin(theta);
+            camera.position.y = radius * Math.cos(phi) + 1.5;
+            camera.position.z = radius * Math.sin(phi) * Math.cos(theta);
+            camera.lookAt(0, 2.0, 0);
+        }
+
+        function setupCameraControls(domElement) {
+            const onPointerDown = (x, y) => {
+                isDragging = true;
+                previousMousePosition = { x, y };
+            };
+            const onPointerMove = (x, y) => {
+                if (!isDragging) return;
+                const deltaX = x - previousMousePosition.x;
+                const deltaY = y - previousMousePosition.y;
+
+                sphericalCoords.theta -= deltaX * 0.01;
+                sphericalCoords.phi = Math.max(0.15, Math.min(Math.PI / 2 - 0.05, sphericalCoords.phi - deltaY * 0.01));
+
+                updateCameraPosition();
+                previousMousePosition = { x, y };
+            };
+            const onPointerUp = () => {
+                isDragging = false;
+            };
+
+            domElement.addEventListener('mousedown', (e) => onPointerDown(e.clientX, e.clientY));
+            window.addEventListener('mousemove', (e) => onPointerMove(e.clientX, e.clientY));
+            window.addEventListener('mouseup', onPointerUp);
+
+            domElement.addEventListener('touchstart', (e) => {
+                if (e.touches.length === 1) onPointerDown(e.touches[0].clientX, e.touches[0].clientY);
+            }, { passive: true });
+            domElement.addEventListener('touchmove', (e) => {
+                if (e.touches.length === 1) onPointerMove(e.touches[0].clientX, e.touches[0].clientY);
+            }, { passive: true });
+            domElement.addEventListener('touchend', onPointerUp);
+
+            domElement.addEventListener('wheel', (e) => {
+                e.preventDefault();
+                sphericalCoords.radius = Math.max(6, Math.min(26, sphericalCoords.radius + e.deltaY * 0.01));
+                updateCameraPosition();
+            }, { passive: false });
+        }
+
+        function animate() {
+            requestAnimationFrame(animate);
+            renderer.render(scene, camera);
+        }
+
+        // ==========================================
+        // 3. 3D立体生成ヘルパー関数
+        // ==========================================
+        function clearShapeGroup() {
+            while (shapeGroup.children.length > 0) {
+                const obj = shapeGroup.children[0];
+                if (obj.geometry) obj.geometry.dispose();
+                if (obj.material) {
+                    if (Array.isArray(obj.material)) obj.material.forEach(m => m.dispose());
+                    else obj.material.dispose();
+                }
+                shapeGroup.remove(obj);
+            }
+        }
+
+        function createOutlinedMesh(geometry, colorHex, opacity = 0.85, edgeColorHex = 0x1e293b) {
+            const group = new THREE.Group();
+            const material = new THREE.MeshPhongMaterial({
+                color: colorHex,
+                transparent: opacity < 1.0,
+                opacity: opacity,
+                shininess: 60,
+                side: THREE.DoubleSide
+            });
+            const mesh = new THREE.Mesh(geometry, material);
+            group.add(mesh);
+
+            const edges = new THREE.EdgesGeometry(geometry);
+            const line = new THREE.LineSegments(edges, new THREE.LineBasicMaterial({ color: edgeColorHex, linewidth: 1.5 }));
+            group.add(line);
+
+            return group;
+        }
+
+        // ==========================================
+        // 4. 各学習段階に応じた3Dモデルの描画
+        // ==========================================
+        function build3DScene() {
+            clearShapeGroup();
+            const p = state.params;
+
+            // --- 小学校5年：直方体・立方体 ---
+            if (state.stage === 'elem5') {
+                const l = p.length;
+                const w = state.subShape === 'cube' ? p.length : p.width;
+                const h = state.subShape === 'cube' ? p.length : p.height;
+
+                if (p.showBlocks) {
+                    const boxGeo = new THREE.BoxGeometry(0.94, 0.94, 0.94);
+                    const offsetX = -(w - 1) / 2;
+                    const offsetZ = -(l - 1) / 2;
+
+                    for (let y = 0; y < h; y++) {
+                        const layerColor = y % 2 === 0 ? 0x3b82f6 : 0x60a5fa;
+                        for (let z = 0; z < l; z++) {
+                            for (let x = 0; x < w; x++) {
+                                const block = createOutlinedMesh(boxGeo, layerColor, 0.9, 0x1d4ed8);
+                                block.position.set(offsetX + x, y + 0.5, offsetZ + z);
+                                shapeGroup.add(block);
+                            }
+                        }
+                    }
+                } else {
+                    const geo = new THREE.BoxGeometry(w, h, l);
+                    const mesh = createOutlinedMesh(geo, 0x3b82f6, 0.85, 0x1e3a8a);
+                    mesh.position.y = h / 2;
+                    shapeGroup.add(mesh);
+                }
+            }
+
+            // --- 小学校6年：角柱・円柱 ---
+            else if (state.stage === 'elem6') {
+                const currentH = Math.max(0.1, p.prismHeight * p.sliceProgress);
+
+                if (state.subShape === 'triPrism') {
+                    const s = p.baseSide;
+                    const shape = new THREE.Shape();
+                    shape.moveTo(-s / 2, -s / 2);
+                    shape.lineTo(s / 2, -s / 2);
+                    shape.lineTo(-s / 2, s / 2);
+                    shape.closePath();
+
+                    const extrudeSettings = { depth: currentH, bevelEnabled: false };
+                    const geo = new THREE.ExtrudeGeometry(shape, extrudeSettings);
+                    geo.rotateX(-Math.PI / 2);
+
+                    const mesh = createOutlinedMesh(geo, 0x10b981, 0.85, 0x065f46);
+                    shapeGroup.add(mesh);
+
+                    // 底面積を強調するプレート
+                    const baseGeo = new THREE.ExtrudeGeometry(shape, { depth: 0.08, bevelEnabled: false });
+                    baseGeo.rotateX(-Math.PI / 2);
+                    const basePlate = createOutlinedMesh(baseGeo, 0xf59e0b, 1.0, 0xb45309);
+                    basePlate.position.y = 0.01;
+                    shapeGroup.add(basePlate);
+
+                } else if (state.subShape === 'cylinder') {
+                    const r = p.baseSide;
+                    const geo = new THREE.CylinderGeometry(r, r, currentH, 36);
+                    const mesh = createOutlinedMesh(geo, 0x10b981, 0.85, 0x065f46);
+                    mesh.position.y = currentH / 2;
+                    shapeGroup.add(mesh);
+
+                    // 底面積を強調する円盤
+                    const baseGeo = new THREE.CylinderGeometry(r + 0.03, r + 0.03, 0.08, 36);
+                    const basePlate = createOutlinedMesh(baseGeo, 0xf59e0b, 1.0, 0xb45309);
+                    basePlate.position.y = 0.04;
+                    shapeGroup.add(basePlate);
+                }
+            }
+
+            // --- 中学校1年：錐体・球 ---
+            else if (state.stage === 'junior1') {
+                // 1. なぜ1/3になるのか？：三角柱を3つの同じ体積の三角錐に分解する3Dパズル
+                if (state.subShape === 'triPrismSplit') {
+                    const s = 3.4;
+                    const h = 4.5;
+                    const spread = p.prismSplitSpread;
+
+                    const A = new THREE.Vector3(-s/2, 0, -s/2);
+                    const B = new THREE.Vector3(s/2, 0, -s/2);
+                    const C = new THREE.Vector3(-s/2, 0, s/2);
+                    const D = new THREE.Vector3(-s/2, h, -s/2);
+                    const E = new THREE.Vector3(s/2, h, -s/2);
+                    const F = new THREE.Vector3(-s/2, h, s/2);
+
+                    function createTetrahedron(p1, p2, p3, p4) {
+                        const geo = new THREE.BufferGeometry();
+                        const faces = [
+                            p1, p3, p2,
+                            p1, p2, p4,
+                            p2, p3, p4,
+                            p3, p1, p4
+                        ];
+                        const vertices = new Float32Array(faces.length * 3);
+                        faces.forEach((v, idx) => {
+                            vertices[idx * 3] = v.x;
+                            vertices[idx * 3 + 1] = v.y;
+                            vertices[idx * 3 + 2] = v.z;
+                        });
+                        geo.setAttribute('position', new THREE.BufferAttribute(vertices, 3));
+                        geo.computeVertexNormals();
+                        return geo;
+                    }
+
+                    const tet1 = createOutlinedMesh(createTetrahedron(A, B, C, D), 0x8b5cf6, 0.92, 0x3b0764);
+                    const tet2 = createOutlinedMesh(createTetrahedron(D, F, E, B), 0xec4899, 0.92, 0x831843);
+                    const tet3 = createOutlinedMesh(createTetrahedron(C, F, D, B), 0xf59e0b, 0.92, 0x78350f);
+
+                    tet1.position.set(-spread * 2.2, 0, spread * 1.5);
+                    tet2.position.set(spread * 2.2, spread * 1.4, -spread * 1.2);
+                    tet3.position.set(spread * 1.5, -spread * 0.2, spread * 2.2);
+
+                    shapeGroup.add(tet1);
+                    shapeGroup.add(tet2);
+                    shapeGroup.add(tet3);
+                }
+                // 2. 円錐の体積
+                else if (state.subShape === 'cone') {
+                    const r = p.coneRadius;
+                    const h = p.coneHeight;
+                    const coneGeo = new THREE.ConeGeometry(r, h, 36);
+                    const cone = createOutlinedMesh(coneGeo, 0x8b5cf6, 0.9, 0x4c1d95);
+                    cone.position.y = h / 2;
+                    shapeGroup.add(cone);
+
+                    if (p.compareCylinder) {
+                        const cylGeo = new THREE.CylinderGeometry(r, r, h, 36);
+                        const cylMat = new THREE.MeshPhongMaterial({
+                            color: 0xc4b5fd,
+                            transparent: true,
+                            opacity: 0.25,
+                            depthWrite: false
+                        });
+                        const cylMesh = new THREE.Mesh(cylGeo, cylMat);
+                        cylMesh.position.y = h / 2;
+                        shapeGroup.add(cylMesh);
+
+                        const edges = new THREE.EdgesGeometry(cylGeo);
+                        const line = new THREE.LineSegments(edges, new THREE.LineBasicMaterial({ color: 0x7c3aed }));
+                        line.position.y = h / 2;
+                        shapeGroup.add(line);
+                    }
+                }
+                // 3. なぜ球は円柱の2/3なのか？（カヴァリエリの原理）
+                else if (state.subShape === 'sphere') {
+                    const r = p.sphereRadius;
+                    const h = r * 2;
+                    const cutRatio = p.cavalieriCutY;
+                    const yFromCenter = cutRatio * r;
+                    const sliceY = r + yFromCenter;
+
+                    // 左側：球
+                    const leftOffsetX = p.showHourglassCone ? -(r + 0.8) : 0;
+                    const sphereGeo = new THREE.SphereGeometry(r, 32, 24);
+                    const sphere = createOutlinedMesh(sphereGeo, 0xec4899, 0.45, 0x9d174d);
+                    sphere.position.set(leftOffsetX, r, 0);
+                    shapeGroup.add(sphere);
+
+                    // 球のスライス断面（円）
+                    const sliceR = Math.sqrt(Math.max(0.01, r * r - yFromCenter * yFromCenter));
+                    const sphereSliceGeo = new THREE.CylinderGeometry(sliceR, sliceR, 0.12, 36);
+                    const sphereSlice = createOutlinedMesh(sphereSliceGeo, 0xf43f5e, 0.95, 0x881337);
+                    sphereSlice.position.set(leftOffsetX, sliceY, 0);
+                    shapeGroup.add(sphereSlice);
+
+                    // 右側：円柱 − 上下の円錐（砂時計型）
+                    if (p.showHourglassCone) {
+                        const rightOffsetX = r + 0.8;
+
+                        const cylGeo = new THREE.CylinderGeometry(r, r, h, 36);
+                        const cylMat = new THREE.MeshPhongMaterial({
+                            color: 0x93c5fd,
+                            transparent: true,
+                            opacity: 0.22,
+                            depthWrite: false
+                        });
+                        const cylMesh = new THREE.Mesh(cylGeo, cylMat);
+                        cylMesh.position.set(rightOffsetX, r, 0);
+                        shapeGroup.add(cylMesh);
+
+                        const cylEdges = new THREE.LineSegments(new THREE.EdgesGeometry(cylGeo), new THREE.LineBasicMaterial({ color: 0x3b82f6 }));
+                        cylEdges.position.set(rightOffsetX, r, 0);
+                        shapeGroup.add(cylEdges);
+
+                        // 上下の円錐
+                        const topConeGeo = new THREE.ConeGeometry(r, r, 32);
+                        topConeGeo.rotateX(Math.PI);
+                        const topCone = createOutlinedMesh(topConeGeo, 0x64748b, 0.35, 0x475569);
+                        topCone.position.set(rightOffsetX, r + r / 2, 0);
+                        shapeGroup.add(topCone);
+
+                        const botConeGeo = new THREE.ConeGeometry(r, r, 32);
+                        const botCone = createOutlinedMesh(botConeGeo, 0x64748b, 0.35, 0x475569);
+                        botCone.position.set(rightOffsetX, r / 2, 0);
+                        shapeGroup.add(botCone);
+
+                        // 右側のスライス断面（ドーナツ型リング）
+                        const innerR = Math.abs(yFromCenter);
+                        const ringShape = new THREE.Shape();
+                        ringShape.absarc(0, 0, r, 0, Math.PI * 2, false);
+                        if (innerR > 0.02) {
+                            const holePath = new THREE.Path();
+                            holePath.absarc(0, 0, innerR, 0, Math.PI * 2, true);
+                            ringShape.holes.push(holePath);
+                        }
+                        const ringGeo = new THREE.ExtrudeGeometry(ringShape, { depth: 0.12, bevelEnabled: false, curveSegments: 36 });
+                        ringGeo.rotateX(-Math.PI / 2);
+                        const ringMesh = createOutlinedMesh(ringGeo, 0x3b82f6, 0.95, 0x1e3a8a);
+                        ringMesh.position.set(rightOffsetX, sliceY - 0.06, 0);
+                        shapeGroup.add(ringMesh);
+                    }
+                }
+            }
+
+            // --- 高校：積分による体積（微小円盤の足し合わせ） ---
+            else if (state.stage === 'high') {
+                const n = p.integralSlices;
+                const H = p.integralHeight;
+                const dy = H / n;
+
+                for (let i = 0; i < n; i++) {
+                    const yMid = (i + 0.5) * dy;
+                    let r = 0;
+                    if (state.subShape === 'paraboloid') {
+                        r = Math.sqrt(yMid) * 1.4;
+                    } else {
+                        r = (3.0 / H) * yMid;
+                    }
+
+                    if (r > 0.02) {
+                        const diskGeo = new THREE.CylinderGeometry(r, r, dy * 0.94, 32);
+                        const diskColor = i % 2 === 0 ? 0xf59e0b : 0xfbbf24;
+                        const disk = createOutlinedMesh(diskGeo, diskColor, 0.88, 0xb45309);
+                        disk.position.y = (i + 0.5) * dy;
+                        shapeGroup.add(disk);
+                    }
+                }
+
+                // 外形ワイヤーフレーム
+                const points = [];
+                const steps = 30;
+                for (let j = 0; j <= steps; j++) {
+                    const y = (j / steps) * H;
+                    let r = state.subShape === 'paraboloid' ? Math.sqrt(y) * 1.4 : (3.0 / H) * y;
+                    points.push(new THREE.Vector2(r, y));
+                }
+                const latheGeo = new THREE.LatheGeometry(points, 36);
+                const latheMat = new THREE.MeshBasicMaterial({
+                    color: 0xd97706,
+                    wireframe: true,
+                    transparent: true,
+                    opacity: 0.22
+                });
+                const latheMesh = new THREE.Mesh(latheGeo, latheMat);
+                shapeGroup.add(latheMesh);
+            }
+        }
+
+        // ==========================================
+        // 5. UIコントロールと数式・解説の動的更新
+        // ==========================================
+        function renderControls() {
+            const container = document.getElementById('controlsContainer');
+            container.innerHTML = '';
+            const p = state.params;
+
+            const addSlider = (label, key, min, max, step, unit = 'cm') => {
+                const wrapper = document.createElement('div');
+                wrapper.className = 'flex flex-col gap-1.5';
+                wrapper.innerHTML = `
+                    <div class="flex justify-between text-xs sm:text-sm font-medium">
+                        <span class="text-slate-700">${label}</span>
+                        <span class="font-bold text-blue-600 bg-blue-50 px-2 py-0.5 rounded">${p[key]}${unit}</span>
+                    </div>
+                    <input type="range" min="${min}" max="${max}" step="${step}" value="${p[key]}" class="w-full">
+                `;
+                const input = wrapper.querySelector('input');
+                const valBadge = wrapper.querySelector('span:last-child');
+                input.addEventListener('input', (e) => {
+                    p[key] = parseFloat(e.target.value);
+                    valBadge.textContent = `${p[key]}${unit}`;
+                    build3DScene();
+                    updateMathDisplay();
+                });
+                container.appendChild(wrapper);
+            };
+
+            const addToggle = (label, key, description) => {
+                const wrapper = document.createElement('label');
+                wrapper.className = 'flex items-center justify-between p-3 rounded-xl bg-slate-50 border border-slate-200 cursor-pointer hover:bg-slate-100 transition';
+                wrapper.innerHTML = `
+                    <div>
+                        <span class="text-xs sm:text-sm font-bold text-slate-700 block">${label}</span>
+                        <span class="text-xs text-slate-500">${description}</span>
+                    </div>
+                    <input type="checkbox" ${p[key] ? 'checked' : ''} class="w-5 h-5 text-blue-600 rounded focus:ring-blue-500">
+                `;
+                const checkbox = wrapper.querySelector('input');
+                checkbox.addEventListener('change', (e) => {
+                    p[key] = e.target.checked;
+                    build3DScene();
+                    updateMathDisplay();
+                });
+                container.appendChild(wrapper);
+            };
+
+            if (state.stage === 'elem5') {
+                if (state.subShape === 'cuboid') {
+                    addSlider('縦の長さ', 'length', 1, 6, 1);
+                    addSlider('横の長さ', 'width', 1, 6, 1);
+                    addSlider('高さ', 'height', 1, 6, 1);
+                } else {
+                    addSlider('1辺の長さ', 'length', 1, 6, 1);
+                }
+                addToggle('1cm³ブロックで分割表示', 'showBlocks', '立方体がいくつ詰まっているか数えよう');
+            }
+            else if (state.stage === 'elem6') {
+                if (state.subShape === 'triPrism') {
+                    addSlider('底面の直角三角形の辺', 'baseSide', 2, 6, 1);
+                } else {
+                    addSlider('底面の円の半径', 'baseSide', 1, 4, 1);
+                }
+                addSlider('角柱・円柱の高さ', 'prismHeight', 1, 7, 1);
+                addSlider('底面積の積み上げ（高さの割合）', 'sliceProgress', 0.1, 1.0, 0.1, '倍');
+            }
+            else if (state.stage === 'junior1') {
+                if (state.subShape === 'triPrismSplit') {
+                    addSlider('三角柱を3つの三角錐に分解する', 'prismSplitSpread', 0, 1, 0.05, '倍');
+                } else if (state.subShape === 'cone') {
+                    addSlider('底面の半径', 'coneRadius', 1, 4, 1);
+                    addSlider('高さ', 'coneHeight', 2, 7, 1);
+                    addToggle('同じ底面・高さの円柱と比較', 'compareCylinder', '円錐が円柱の「1/3」であることを確認');
+                } else if (state.subShape === 'sphere') {
+                    addSlider('球の半径 (r)', 'sphereRadius', 1.5, 3.0, 0.1);
+                    addSlider('水平にスライスする高さ (y)', 'cavalieriCutY', -0.95, 0.95, 0.05, 'r');
+                    addToggle('「円柱 − 円錐2個」と並べて比較', 'showHourglassCone', 'どの高さで切っても断面積が同じになる！');
+                }
+            }
+            else if (state.stage === 'high') {
+                addSlider('分割する円盤の数 (n)', 'integralSlices', 3, 40, 1, '枚');
+                addSlider('積分区間の高さ (h)', 'integralHeight', 2, 6, 1, '');
+            }
+        }
+
+        function updateMathDisplay() {
+            const p = state.params;
+            const badge = document.getElementById('shapeBadge');
+            const title = document.getElementById('shapeTitle');
+            const formulaTag = document.getElementById('formulaTag');
+            const formulaDisplay = document.getElementById('formulaDisplay');
+            const calcDisplay = document.getElementById('calculationDisplay');
+            const explanation = document.getElementById('explanationText');
+            const unitNote = document.getElementById('unitNote');
+
+            badge.textContent = stageConfigs[state.stage].badge;
+            unitNote.textContent = state.stage === 'high' ? '微小円盤の和 Σ πr²Δy' : '1目盛り = 1cm';
+
+            // --- 小学校5年 ---
+            if (state.stage === 'elem5') {
+                if (state.subShape === 'cuboid') {
+                    const vol = p.length * p.width * p.height;
+                    title.textContent = '直方体の体積';
+                    formulaTag.textContent = '小5の基本公式';
+                    formulaDisplay.textContent = '直方体の体積 ＝ 縦 × 横 × 高さ';
+                    calcDisplay.innerHTML = `
+                        <div class="text-slate-300">1段目の数：縦 ${p.length} × 横 ${p.width} ＝ <span class="text-amber-300 font-bold">${p.length * p.width}個</span></div>
+                        <div class="text-white mt-1">全体の体積：${p.length} × ${p.width} × ${p.height} ＝ <span class="text-emerald-400 font-bold text-lg">${vol} cm³</span></div>
+                    `;
+                    explanation.textContent = `1辺が1cmの立方体（1cm³）が、1段目に「縦×横」個ならび、それが「高さ」の段数ぶん積み重なっているため、かけ算で求められます。`;
+                } else {
+                    const s = p.length;
+                    const vol = s * s * s;
+                    title.textContent = '立方体の体積';
+                    formulaTag.textContent = '小5の基本公式';
+                    formulaDisplay.textContent = '立方体の体積 ＝ 1辺 × 1辺 × 1辺';
+                    calcDisplay.innerHTML = `
+                        <div class="text-white">全体の体積：${s} × ${s} × ${s} ＝ <span class="text-emerald-400 font-bold text-lg">${vol} cm³</span></div>
+                    `;
+                    explanation.textContent = `立方体は「縦・横・高さ」がすべて同じ長さの特別な直方体です。同じ数を3回かけて求めます。`;
+                }
+            }
+
+            // --- 小学校6年 ---
+            else if (state.stage === 'elem6') {
+                const h = p.prismHeight;
+                if (state.subShape === 'triPrism') {
+                    const s = p.baseSide;
+                    const baseArea = (s * s) / 2;
+                    const vol = baseArea * h;
+                    title.textContent = '三角柱の体積';
+                    formulaTag.textContent = '柱体の共通公式';
+                    formulaDisplay.textContent = '角柱の体積 ＝ 底面積 × 高さ';
+                    calcDisplay.innerHTML = `
+                        <div class="text-slate-300">底面積（直角三角形）：${s} × ${s} ÷ 2 ＝ <span class="text-amber-300 font-bold">${baseArea} cm²</span></div>
+                        <div class="text-white mt-1">体積：${baseArea} × ${h} ＝ <span class="text-emerald-400 font-bold text-lg">${vol} cm³</span></div>
+                    `;
+                    explanation.textContent = `スライダーで「高さの割合」を動かしてみましょう。底面の図形（底面積）がそのまま真上に高さのぶんだけ積み上がって立体ができています。`;
+                } else {
+                    const r = p.baseSide;
+                    const baseAreaExact = r * r;
+                    const baseAreaApprox = (baseAreaExact * 3.14).toFixed(2);
+                    const volApprox = (baseAreaExact * 3.14 * h).toFixed(2);
+                    title.textContent = '円柱の体積';
+                    formulaTag.textContent = '柱体の共通公式';
+                    formulaDisplay.textContent = '円柱の体積 ＝ 底面積(半径×半径×3.14) × 高さ';
+                    calcDisplay.innerHTML = `
+                        <div class="text-slate-300">底面積：${r} × ${r} × 3.14 ＝ <span class="text-amber-300 font-bold">${baseAreaApprox} cm²</span></div>
+                        <div class="text-white mt-1">体積：${baseAreaApprox} × ${h} ＝ <span class="text-emerald-400 font-bold text-lg">${volApprox} cm³</span></div>
+                    `;
+                    explanation.textContent = `底面が円になっても考え方は角柱とまったく同じです。「底面積 × 高さ」の公式ひとつでどんな柱体の体積も求められます。`;
+                }
+            }
+
+            // --- 中学校1年 ---
+            else if (state.stage === 'junior1') {
+                if (state.subShape === 'triPrismSplit') {
+                    title.textContent = 'なぜ錐体（すいたい）は「1/3」なのか？';
+                    formulaTag.textContent = '三角柱の3分割パズル';
+                    formulaDisplay.innerHTML = '三角柱 ＝ 同じ体積の三角錐 <span class="text-pink-400">3個分</span>';
+                    calcDisplay.innerHTML = `
+                        <div class="text-slate-300">① <span class="text-purple-400 font-bold">紫</span> と ② <span class="text-pink-400 font-bold">ピンク</span>：底面と高さが同じなので等積！</div>
+                        <div class="text-slate-300 mt-1">② <span class="text-pink-400 font-bold">ピンク</span> と ③ <span class="text-amber-400 font-bold">黄</span>：側面の半分が底面で高さが共通なので等積！</div>
+                        <div class="text-white mt-1.5 font-bold">よって 3つすべて同じ体積 ＝ <span class="text-emerald-400">三角柱の 1/3</span></div>
+                    `;
+                    explanation.textContent = `スライダーを右に動かして三角柱を分解してみましょう！1つの三角柱が、まったく同じ体積の3つの三角錐にぴったり分かれるため、錐体の体積は必ず柱体の「1/3」になります。`;
+                } else if (state.subShape === 'cone') {
+                    const r = p.coneRadius;
+                    const h = p.coneHeight;
+                    const num = r * r * h;
+                    title.textContent = '円錐（えんすい）の体積';
+                    formulaTag.textContent = '中1の公式（円周率 π）';
+                    formulaDisplay.innerHTML = 'V ＝ <span class="text-pink-400">1/3</span> × πr² × h';
+                    calcDisplay.innerHTML = `
+                        <div class="text-slate-300">底面積 πr² ＝ π × ${r}² ＝ ${r*r}π cm²</div>
+                        <div class="text-white mt-1">体積 V ＝ 1/3 × ${r*r}π × ${h} ＝ <span class="text-emerald-400 font-bold text-lg">${num % 3 === 0 ? (num/3) : num + '/3'}π cm³</span></div>
+                    `;
+                    explanation.textContent = `左の「なぜ1/3？」で見たように、とがった立体（錐体）の体積は、同じ底面・同じ高さの柱体のちょうど「1/3」になります。`;
+                } else {
+                    const r = p.sphereRadius;
+                    const y = Math.abs(p.cavalieriCutY * r);
+                    const sliceArea = (Math.max(0, r * r - y * y)).toFixed(2);
+                    title.textContent = 'なぜ球は円柱の「2/3」（円錐2個分）なのか？';
+                    formulaTag.textContent = 'アルキメデスの発見';
+                    formulaDisplay.innerHTML = '球(2/3) ＝ 円柱(1) − 円錐2個(1/3)';
+                    calcDisplay.innerHTML = `
+                        <div class="text-pink-300">【左】球の断面積：π(r² − y²) ＝ <span class="text-white font-bold">${sliceArea}π</span></div>
+                        <div class="text-blue-300 mt-1">【右】ドーナツの面積：πr² − πy² ＝ <span class="text-white font-bold">${sliceArea}π</span></div>
+                        <div class="text-emerald-400 mt-1.5 font-bold">結論：球の体積 ＝ 2πr³ × 2/3 ＝ 4/3 πr³</div>
+                    `;
+                    explanation.textContent = `高さを変えてスライスしてみましょう！どの高さ y で切っても【左の赤い円】と【右の青いドーナツ】の面積は常に π(r²−y²) で等しくなります。つまり球の体積は「円柱(1) − 円錐2個(1/3) ＝ 2/3」になります！`;
+                }
+            }
+
+            // --- 高校数学 ---
+            else if (state.stage === 'high') {
+                const n = p.integralSlices;
+                const H = p.integralHeight;
+                if (state.subShape === 'paraboloid') {
+                    const exactVol = ((H * H) / 2).toFixed(1);
+                    title.textContent = '回転体の体積（区分求積と定積分）';
+                    formulaTag.textContent = '数III 積分法';
+                    formulaDisplay.innerHTML = 'V ＝ π ∫<sub>0</sub><sup>h</sup> x² dy ＝ lim Σ πx<sub>k</sub>² Δy';
+                    calcDisplay.innerHTML = `
+                        <div class="text-slate-300">現在の分割数：<span class="text-amber-300 font-bold">n ＝ ${n} 枚の円盤</span></div>
+                        <div class="text-white mt-1">n → ∞ の極限値：π ∫<sub>0</sub><sup>${H}</sup> y dy ＝ <span class="text-emerald-400 font-bold text-lg">${exactVol}π</span></div>
+                    `;
+                    explanation.textContent = `スライダーで分割数 n を増やしてみましょう。薄い円盤（微小体積 πr²dy）を無限に細かく足し合わせることで、滑らかな曲面の体積が求められます。`;
+                } else {
+                    const exactVol = (3 * H).toFixed(1);
+                    title.textContent = 'なぜ錐体は「1/3」になるのか？（積分による証明）';
+                    formulaTag.textContent = '積分での証明';
+                    formulaDisplay.innerHTML = 'V ＝ ∫<sub>0</sub><sup>h</sup> π(r/h · y)² dy ＝ <span class="text-amber-300">1/3</span> πr²h';
+                    calcDisplay.innerHTML = `
+                        <div class="text-slate-300">y² を積分すると「1/3 y³」になるため係数 1/3 が出現！</div>
+                        <div class="text-white mt-1">半径3, 高さ${H}の体積 ＝ <span class="text-emerald-400 font-bold text-lg">${exactVol}π</span></div>
+                    `;
+                    explanation.textContent = `中学で暗記した「錐体の 1/3」は、高校の積分で「y² の原始関数が 1/3 y³ になること」から厳密に証明できます！`;
+                }
+            }
+        }
+
+        // ==========================================
+        // 6. タブ・サブメニュー切り替えイベント
+        // ==========================================
+        function renderSubShapeButtons() {
+            const container = document.getElementById('subButtonsContainer');
+            container.innerHTML = '';
+            const subList = stageConfigs[state.stage].subShapes;
+
+            subList.forEach(item => {
+                const btn = document.createElement('button');
+                const isSelected = state.subShape === item.id;
+                btn.className = `py-2.5 px-3 rounded-xl text-xs sm:text-sm font-bold border transition-all text-left sm:text-center ${
+                    isSelected
+                        ? 'bg-slate-800 text-white border-slate-800 shadow-sm'
+                        : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
+                }`;
+                btn.textContent = item.name;
+                btn.addEventListener('click', () => {
+                    state.subShape = item.id;
+                    renderSubShapeButtons();
+                    renderControls();
+                    build3DScene();
+                    updateMathDisplay();
+                });
+                container.appendChild(btn);
+            });
+        }
+
+        function switchStage(newStage) {
+            state.stage = newStage;
+            state.subShape = stageConfigs[newStage].subShapes[0].id;
+
+            const colorMap = {
+                elem5: 'border-blue-600 bg-blue-50/70',
+                elem6: 'border-emerald-600 bg-emerald-50/70',
+                junior1: 'border-purple-600 bg-purple-50/70',
+                high: 'border-amber-600 bg-amber-50/70'
+            };
+
+            document.querySelectorAll('.stage-tab').forEach(tab => {
+                const s = tab.dataset.stage;
+                tab.className = 'stage-tab flex flex-col items-start p-3 sm:p-4 rounded-2xl border-2 text-left transition-all ';
+                if (s === newStage) {
+                    tab.className += colorMap[s] + ' shadow-sm';
+                } else {
+                    tab.className += 'border-slate-200 bg-white hover:border-slate-300';
+                }
+            });
+
+            renderSubShapeButtons();
+            renderControls();
+            build3DScene();
+            updateMathDisplay();
+        }
+
+        function selectStageFromModal(stageId) {
+            document.getElementById('curriculumModal').classList.add('hidden');
+            switchStage(stageId);
+        }
+
+        // ==========================================
+        // 7. 初期化実行
+        // ==========================================
+        window.onload = function () {
+            initThreeJS();
+
+            document.querySelectorAll('.stage-tab').forEach(tab => {
+                tab.addEventListener('click', () => {
+                    switchStage(tab.dataset.stage);
+                });
+            });
+
+            document.getElementById('resetCameraBtn').addEventListener('click', () => {
+                sphericalCoords = { radius: 13, theta: Math.PI / 4, phi: Math.PI / 3 };
+                updateCameraPosition();
+            });
+
+            const modal = document.getElementById('curriculumModal');
+            document.getElementById('toggleGuideBtn').addEventListener('click', () => {
+                modal.classList.remove('hidden');
+            });
+            document.getElementById('closeModalBtn').addEventListener('click', () => {
+                modal.classList.add('hidden');
+            });
+            modal.addEventListener('click', (e) => {
+                if (e.target === modal) modal.classList.add('hidden');
+            });
+
+            switchStage('elem5');
+            animate();
+        };
+    </script>
+</body>
+</html>
